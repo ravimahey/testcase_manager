@@ -17,6 +17,9 @@ var/
 wheels/
 *.egg
 
+# Node / Tailwind build deps
+node_modules/
+
 # Virtual environments
 .venv/
 venv/

@@ -1,7 +1,13 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "python3 manage.py collectstatic --noinput",
   "builds": [
+    {
+      "src": "build_files.sh",
+      "use": "@vercel/static-build",
+      "config": {
+        "distDir": "staticfiles"
+      }
+    },
     {
       "src": "config/wsgi.py",
       "use": "@vercel/python",
@@ -12,6 +18,14 @@
     }
   ],
   "routes": [
+    {
+      "src": "/favicon.ico",
+      "dest": "/favicon.ico"
+    },
+    {
+      "src": "/static/(.*)",
+      "dest": "/$1"
+    },
     {
       "src": "/(.*)",
       "dest": "config/wsgi.py"
