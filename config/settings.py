@@ -133,10 +133,18 @@ STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
+# Media & Blob Storage: use Vercel Blob when BLOB_READ_WRITE_TOKEN is set (unless USE_LOCAL_MEDIA=True)
+BLOB_STORE_ID = os.environ.get("BLOB_STORE_ID", "").strip()
+BLOB_READ_WRITE_TOKEN = os.environ.get("BLOB_READ_WRITE_TOKEN", "").strip()
+USE_LOCAL_MEDIA = os.environ.get("USE_LOCAL_MEDIA", "False").lower() in ("1", "true", "yes")
+
+if BLOB_READ_WRITE_TOKEN and not USE_LOCAL_MEDIA:
+    _default_storage = {"BACKEND": "core.storage.VercelBlobStorage"}
+else:
+    _default_storage = {"BACKEND": "django.core.files.storage.FileSystemStorage"}
+
 STORAGES = {
-    "default": {
-        "BACKEND": "django.core.files.storage.FileSystemStorage",
-    },
+    "default": _default_storage,
     "staticfiles": {
         "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
     },

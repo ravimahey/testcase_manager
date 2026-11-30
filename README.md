@@ -53,6 +53,11 @@ python manage.py runserver
 
 By default, when `DATABASE_URL` is not set, Django uses SQLite (`db.sqlite3`) for fast local development and testing.
 
+### Media Storage Options (Local vs Vercel Blob)
+
+- **Local Storage (Default):** Leave `BLOB_READ_WRITE_TOKEN` empty (or set `USE_LOCAL_MEDIA=True`) to store uploaded logos, execution evidence, and defect attachments in `./media/`.
+- **Vercel Blob Storage:** Set `BLOB_STORE_ID` and `BLOB_READ_WRITE_TOKEN` (with `USE_LOCAL_MEDIA=False`) to automatically store all uploaded media files in Vercel Blob via `core.storage.VercelBlobStorage`.
+
 ### Running Automated Tests
 
 ```bash
