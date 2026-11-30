@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Organization Settings{% endblock %}
+{% block content %}
+<div class="max-w-2xl mx-auto">
+    <div class="mb-4">
+        <h1 class="text-lg font-semibold">Organization Settings</h1>
+        <p class="text-xs text-slate-500 dark:text-slate-400">Configure your single-organization identity and defaults.</p>
+    </div>
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5">
+        <form method="post" enctype="multipart/form-data" class="space-y-4">
+            {% csrf_token %}
+            <div>
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Organization name</label>
+                {{ form.name }}
+                {% if form.name.errors %}<p class="text-xs text-rose-600 mt-1">{{ form.name.errors.0 }}</p>{% endif %}
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Tagline</label>
+                {{ form.tagline }}
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Logo</label>
+                {% if org.logo %}
+                <div class="flex items-center gap-3 mb-2">
+                    <img src="{{ org.logo.url }}" alt="{{ org.name }}" class="h-10 rounded border border-slate-200 p-1">
+                    <label class="flex items-center gap-1.5 text-xs text-slate-600">
+                        {{ form.clear_logo }} Remove current logo
+                    </label>
+                </div>
+                {% endif %}
+                {{ form.logo }}
+                {% if form.logo.errors %}<p class="text-xs text-rose-600 mt-1">{{ form.logo.errors.0 }}</p>{% endif %}
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Default theme</label>
+                {{ form.default_theme }}
+            </div>
+            <div class="flex justify-end pt-3 border-t border-slate-100 dark:border-slate-800">
+                <button type="submit" class="px-4 py-1.5 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium">
+                    Save Settings
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

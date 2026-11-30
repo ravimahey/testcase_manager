@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% load core_tags %}
+{% block title %}Dashboard — {{ org_settings.name|default:"TestMgmt" }}{% endblock %}
+{% block content %}
+<div class="space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+            <h1 class="text-lg font-semibold">Organization Dashboard</h1>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Real-time QA overview for {{ org_settings.name|default:"TestMgmt" }}.</p>
+        </div>
+        {% if perm_can_execute_tests %}
+        <a href="/executions/create/" class="px-3.5 py-1.5 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium">+ Start Execution</a>
+        {% endif %}
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5">
+            <p class="text-[11px] text-slate-500 uppercase">Active Projects</p>
+            <p class="text-xl font-semibold mt-1">{{ active_projects }} <span class="text-xs font-normal text-slate-400">/ {{ total_projects }}</span></p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5">
+            <p class="text-[11px] text-slate-500 uppercase">Test Cases</p>
+            <p class="text-xl font-semibold mt-1">{{ total_cases }}</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5">
+            <p class="text-[11px] text-slate-500 uppercase">Test Suites</p>
+            <p class="text-xl font-semibold mt-1">{{ total_suites }}</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5">
+            <p class="text-[11px] text-slate-500 uppercase">Executions</p>
+            <p class="text-xl font-semibold mt-1">{{ total_executions }}</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5">
+            <p class="text-[11px] text-slate-500 uppercase">Open Defects</p>
+            <p class="text-xl font-semibold mt-1 text-rose-600">{{ open_defects }}</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5">
+            <p class="text-[11px] text-slate-500 uppercase">Active Users</p>
+            <p class="text-xl font-semibold mt-1">{{ total_users }}</p>
+        </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+            <h2 class="text-sm font-semibold mb-3">Execution Results Breakdown</h2>
+            <div class="h-56 flex items-center justify-center">
+                <canvas id="resultsChart"></canvas>
+            </div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+            <h2 class="text-sm font-semibold mb-3">Defects by Status</h2>
+            <div class="h-56 flex items-center justify-center">
+                <canvas id="defectsChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Executions & Activity -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-sm font-semibold">Recent Executions</h2>
+                <a href="/executions/" class="text-xs text-indigo-600 hover:underline">View all</a>
+            </div>
+            <div class="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                {% for ex in recent_executions %}
+                <div class="py-2.5 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <a href="/executions/{{ ex.pk }}/run/" class="font-medium text-indigo-600 hover:underline">{{ ex.execution_id }}</a>
+                        <span class="ml-1 font-medium">{{ ex.name }}</span>
+                        <span class="ml-1 text-[11px] text-slate-400">({{ ex.stats.progress_pct }}%)</span>
+                    </div>
+                    <span class="px-2 py-0.5 rounded text-[10px] ring-1 ring-inset {{ ex.status|status_badge_class }}">{{ ex.get_status_display }}</span>
+                </div>
+                {% empty %}
+                <p class="py-4 text-slate-500">No executions yet.</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-sm font-semibold">Recent Activity</h2>
+                <a href="/activity/" class="text-xs text-indigo-600 hover:underline">View all</a>
+            </div>
+            <div class="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                {% for log in recent_activities %}
+                <div class="py-2 flex items-start justify-between gap-2">
+                    <p class="text-slate-700 dark:text-slate-300">{{ log.description }}</p>
+                    <span class="text-[11px] text-slate-400 whitespace-nowrap">{{ log.timestamp|timesince }} ago</span>
+                </div>
+                {% empty %}
+                <p class="py-4 text-slate-500">No recent activity.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const resultData = {{ result_chart_json|safe }};
+    const defectData = {{ defect_chart_json|safe }};
+
+    new Chart(document.getElementById('resultsChart'), {
+        type: 'doughnut',
+        data: {
+            labels: ['Pass', 'Fail', 'Blocked', 'Skipped', 'Not Run'],
+            datasets: [{
+                data: resultData,
+                backgroundColor: ['#10b981', '#f43f5e', '#f59e0b', '#94a3b8', '#e2e8f0'],
+                borderWidth: 0
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right' } } }
+    });
+
+    new Chart(document.getElementById('defectsChart'), {
+        type: 'bar',
+        data: {
+            labels: ['Open', 'In Progress', 'Reopened', 'Resolved', 'Closed'],
+            datasets: [{
+                label: 'Defects',
+                data: defectData,
+                backgroundColor: ['#f43f5e', '#3b82f6', '#f97316', '#10b981', '#94a3b8'],
+                borderRadius: 4
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+    });
+});
+</script>
+{% endblock %}

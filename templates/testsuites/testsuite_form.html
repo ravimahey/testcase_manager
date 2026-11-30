@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}{% if is_create %}New Test Suite{% else %}Edit {{ suite.suite_id }}{% endif %}{% endblock %}
+{% block subnav %}{% if project %}{% include "projects/_subnav.html" %}{% endif %}{% endblock %}
+{% block content %}
+<div class="max-w-xl mx-auto">
+    <h1 class="text-lg font-semibold mb-4">{% if is_create %}Create Test Suite{% else %}Edit {{ suite.suite_id }}{% endif %}</h1>
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5">
+        <form method="post" class="space-y-4">
+            {% csrf_token %}
+            <div><label class="block text-xs font-medium mb-1">Project</label>{{ form.project }}</div>
+            <div><label class="block text-xs font-medium mb-1">Suite Name</label>{{ form.name }}</div>
+            <div><label class="block text-xs font-medium mb-1">Suite Type</label>{{ form.suite_type }}</div>
+            <div><label class="block text-xs font-medium mb-1">Description</label>{{ form.description }}</div>
+            <div>
+                <label class="block text-xs font-medium mb-1">Tags</label>
+                <div class="flex flex-wrap gap-3 p-2 rounded border border-slate-200 dark:border-slate-700 text-xs">
+                    {% for checkbox in form.tags %}
+                    <label class="inline-flex items-center gap-1.5">{{ checkbox.tag }} {{ checkbox.choice_label }}</label>
+                    {% empty %}
+                    <span class="text-slate-400">No tags in this project.</span>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <a href="{% if project %}{% url 'testsuites:project_list' project.key %}{% else %}{% url 'testsuites:list' %}{% endif %}" class="px-3 py-1.5 rounded border border-slate-300 text-xs">Cancel</a>
+                <button type="submit" class="px-4 py-1.5 rounded bg-indigo-600 text-white text-xs font-medium">Save Suite</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

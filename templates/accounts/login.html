@@ -1,0 +1,27 @@
+{% extends "auth_base.html" %}
+{% block title %}Sign in — {{ org_settings.name|default:"TestMgmt" }}{% endblock %}
+{% block content %}
+<h2 class="text-base font-semibold text-slate-900 mb-4">Sign in to your account</h2>
+<form method="post" class="space-y-4">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+    <div class="p-2.5 rounded bg-rose-50 border border-rose-200 text-xs text-rose-700">
+        {{ form.non_field_errors|join:", " }}
+    </div>
+    {% endif %}
+    <div>
+        <label class="block text-xs font-medium text-slate-700 mb-1">Username</label>
+        {{ form.username }}
+    </div>
+    <div>
+        <div class="flex items-center justify-between mb-1">
+            <label class="block text-xs font-medium text-slate-700">Password</label>
+            <a href="{% url 'accounts:password_reset' %}" class="text-xs text-indigo-600 hover:text-indigo-500">Forgot password?</a>
+        </div>
+        {{ form.password }}
+    </div>
+    <button type="submit" class="w-full py-2 px-4 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium">
+        Sign in
+    </button>
+</form>
+{% endblock %}

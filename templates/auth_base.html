@@ -1,0 +1,30 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}{{ org_settings.name|default:"Test Management" }}{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex items-center justify-center p-4">
+  <div class="w-full max-w-md bg-white rounded-xl border border-slate-200 shadow-sm p-6 sm:p-8">
+    <div class="mb-6 text-center">
+      <div class="inline-flex h-10 w-10 rounded-lg bg-indigo-600 text-white items-center justify-center font-bold text-sm mb-3">
+        {{ org_settings.name|default:"QA"|slice:":2"|upper }}
+      </div>
+      <h1 class="text-lg font-semibold text-slate-900">{{ org_settings.name|default:"QA Organization" }}</h1>
+      <p class="text-xs text-slate-500 mt-0.5">{{ org_settings.tagline|default:"Self-Hosted Test Management" }}</p>
+    </div>
+    {% if messages %}
+    <div class="mb-4 space-y-2">
+      {% for message in messages %}
+      <div class="px-3 py-2 rounded-md text-xs bg-blue-50 text-blue-800 border border-blue-200">{{ message }}</div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </div>
+</body>
+</html>

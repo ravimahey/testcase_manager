@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% load core_tags %}
+{% block title %}{{ project.name }} — Overview{% endblock %}
+{% block subnav %}{% include "projects/_subnav.html" %}{% endblock %}
+{% block content %}
+<div class="space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+            <div class="flex items-center gap-2">
+                <h1 class="text-lg font-semibold">{{ project.name }}</h1>
+                <span class="px-2 py-0.5 rounded text-[11px] font-medium ring-1 ring-inset {{ project.status|status_badge_class }}">{{ project.get_status_display }}</span>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{{ project.description|default:"No description provided." }}</p>
+        </div>
+        {% if perm_can_manage_projects %}
+        <div class="flex items-center gap-2">
+            <a href="{% url 'testcases:project_create' project.key %}" class="px-3 py-1.5 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium">+ New Test Case</a>
+            <a href="{% url 'projects:edit' project.key %}" class="px-3 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-medium">Edit</a>
+            <form action="{% url 'projects:archive_toggle' project.key %}" method="post" class="inline">
+                {% csrf_token %}
+                <button type="submit" class="px-3 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-medium">
+                    {% if project.status == 'active' %}Archive{% else %}Restore{% endif %}
+                </button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- KPI Strip -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5">
+            <p class="text-[11px] text-slate-500 uppercase">Test Cases</p>
+            <p class="text-xl font-semibold mt-1">{{ case_count }}</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5">
+            <p class="text-[11px] text-slate-500 uppercase">Test Suites</p>
+            <p class="text-xl font-semibold mt-1">{{ suite_count }}</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5">
+            <p class="text-[11px] text-slate-500 uppercase">Executions</p>
+            <p class="text-xl font-semibold mt-1">{{ exec_count }}</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5">
+            <p class="text-[11px] text-slate-500 uppercase">Latest Pass %</p>
+            <p class="text-xl font-semibold mt-1 text-emerald-600">{{ pass_pct }}%</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5">
+            <p class="text-[11px] text-slate-500 uppercase">Latest Fail %</p>
+            <p class="text-xl font-semibold mt-1 text-rose-600">{{ fail_pct }}%</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5">
+            <p class="text-[11px] text-slate-500 uppercase">Open Defects</p>
+            <p class="text-xl font-semibold mt-1 text-amber-600">{{ open_defects_count }}</p>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Recent Failures -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+            <h2 class="text-sm font-semibold mb-3">Recent Failures</h2>
+            {% if recent_failures %}
+            <ul class="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                {% for res in recent_failures %}
+                <li class="py-2 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <span class="font-mono text-rose-600">{{ res.case_id_snapshot }}</span>
+                        <span class="font-medium ml-1">{{ res.title_snapshot }}</span>
+                    </div>
+                    <a href="/executions/{{ res.execution_id }}/run/" class="text-indigo-600 hover:underline shrink-0">{{ res.execution.execution_id }}</a>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="text-xs text-slate-500">No recent test failures recorded.</p>
+            {% endif %}
+        </div>
+
+        <!-- Members & Activity -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-sm font-semibold">Project Members ({{ memberships|length }})</h2>
+                {% if perm_can_manage_projects %}
+                <a href="{% url 'projects:members' project.key %}" class="text-xs text-indigo-600 hover:underline">Manage</a>
+                {% endif %}
+            </div>
+            <div class="flex flex-wrap gap-2">
+                {% for m in memberships %}
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-xs">
+                    <span class="font-medium">{{ m.user.username }}</span>
+                    <span class="text-[10px] text-slate-500">{{ m.user.profile.get_role_display }}</span>
+                </span>
+                {% empty %}
+                <p class="text-xs text-slate-500">No members assigned yet.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

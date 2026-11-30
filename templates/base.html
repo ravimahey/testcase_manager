@@ -1,0 +1,200 @@
+{% load static core_tags %}
+<!DOCTYPE html>
+<html lang="en" x-data="{
+  dark: localStorage.getItem('theme') ? localStorage.getItem('theme') === 'dark' : ('{% if request.user.is_authenticated and request.user.profile.theme_preference != 'system' %}{{ request.user.profile.theme_preference }}{% else %}{{ org_settings.default_theme|default:'light' }}{% endif %}' === 'dark'),
+  sidebarOpen: false,
+  toggleTheme() {
+    this.dark = !this.dark;
+    localStorage.setItem('theme', this.dark ? 'dark' : 'light');
+  }
+}" :class="{ 'dark': dark }">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}{{ org_settings.name|default:"Test Management" }}{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+  <script defer src="https://unpkg.com/alpinejs@3.14.8/dist/cdn.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  <div class="min-h-screen flex">
+    <!-- Mobile backdrop -->
+    <div x-show="sidebarOpen" x-cloak @click="sidebarOpen = false" class="fixed inset-0 z-30 bg-slate-900/50 lg:hidden"></div>
+
+    <!-- Sidebar -->
+    <aside :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
+           class="fixed lg:static inset-y-0 left-0 z-40 w-60 shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col transition-transform duration-150">
+      <!-- Org brand -->
+      <div class="h-14 px-4 flex items-center gap-2.5 border-b border-slate-200 dark:border-slate-800">
+        {% if org_settings and org_settings.logo %}
+          <img src="{{ org_settings.logo.url }}" alt="{{ org_settings.name }}" class="h-7 w-7 rounded object-cover">
+        {% else %}
+          <div class="h-7 w-7 rounded bg-indigo-600 text-white flex items-center justify-center text-xs font-bold">
+            {{ org_settings.name|default:"QA"|slice:":2"|upper }}
+          </div>
+        {% endif %}
+        <div class="min-w-0">
+          <a href="{% url 'dashboard:home' %}" class="block text-sm font-semibold truncate text-slate-900 dark:text-white">
+            {{ org_settings.name|default:"QA Organization" }}
+          </a>
+        </div>
+      </div>
+
+      <!-- Navigation -->
+      <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto text-sm">
+        <a href="{% url 'dashboard:home' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md {% nav_active '/' %}">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+          Dashboard
+        </a>
+        {% block sidebar_links %}
+        <a href="/projects/" class="flex items-center gap-2.5 px-3 py-2 rounded-md {% nav_active '/projects/' %}">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+          Projects
+        </a>
+        <a href="/testcases/" class="flex items-center gap-2.5 px-3 py-2 rounded-md {% nav_active '/testcases/' %}">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+          Test Cases
+        </a>
+        <a href="/testsuites/" class="flex items-center gap-2.5 px-3 py-2 rounded-md {% nav_active '/testsuites/' %}">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+          Test Suites
+        </a>
+        <a href="/executions/" class="flex items-center gap-2.5 px-3 py-2 rounded-md {% nav_active '/executions/' %}">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          Test Executions
+        </a>
+        <a href="/defects/" class="flex items-center gap-2.5 px-3 py-2 rounded-md {% nav_active '/defects/' %}">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+          Defects
+        </a>
+        <a href="/activity/" class="flex items-center gap-2.5 px-3 py-2 rounded-md {% nav_active '/activity/' %}">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          Activity
+        </a>
+        {% endblock %}
+
+        {% if perm_can_manage_users or perm_can_manage_org %}
+        <div class="pt-4 mt-4 border-t border-slate-200 dark:border-slate-800">
+          <div class="px-3 mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Administration</div>
+          {% if perm_can_manage_users %}
+          <a href="{% url 'accounts:user_list' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md {% nav_active '/accounts/users/' %}">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+            Users
+          </a>
+          {% endif %}
+          {% if perm_can_manage_org %}
+          <a href="{% url 'organization:settings' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md {% nav_active '/settings/' %}">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            Settings
+          </a>
+          {% endif %}
+        </div>
+        {% endif %}
+      </nav>
+    </aside>
+
+    <!-- Main column -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Bar -->
+      <header class="h-14 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 flex items-center justify-between gap-4 sticky top-0 z-20">
+        <div class="flex items-center gap-3 min-w-0">
+          <button @click="sidebarOpen = !sidebarOpen" class="lg:hidden p-1.5 rounded-md text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+
+          <!-- Project selector -->
+          {% if nav_projects %}
+          <div x-data="{ open: false }" class="relative">
+            <button @click="open = !open" type="button" class="flex items-center gap-2 px-2.5 py-1.5 text-xs font-medium rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700">
+              <span class="text-slate-500 dark:text-slate-400">Project:</span>
+              <span class="text-slate-900 dark:text-slate-100">{% block current_project_label %}All Projects{% endblock %}</span>
+              <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div x-show="open" x-cloak @click.away="open = false" class="absolute left-0 mt-1 w-60 rounded-md bg-white dark:bg-slate-900 shadow-lg ring-1 ring-black/5 dark:ring-slate-700 py-1 z-30">
+              <a href="/projects/" class="block px-3 py-1.5 text-xs text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">All Projects</a>
+              <div class="border-t border-slate-100 dark:border-slate-800 my-1"></div>
+              {% for p in nav_projects %}
+              <a href="/projects/{{ p.key }}/" class="flex items-center justify-between px-3 py-1.5 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
+                <span class="truncate">{{ p.name }}</span>
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">{{ p.key }}</span>
+              </a>
+              {% endfor %}
+            </div>
+          </div>
+          {% endif %}
+        </div>
+
+        <div class="flex items-center gap-3">
+          <!-- Global search -->
+          <form action="{% url 'core:global_search' %}" method="get" class="hidden sm:block w-56 md:w-72">
+            <input type="text" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Search cases, suites, defects..." class="!py-1.5 !text-xs">
+          </form>
+
+          <!-- Theme toggle -->
+          <button @click="toggleTheme()" type="button" title="Toggle light/dark theme" class="p-1.5 rounded-md text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800">
+            <svg x-show="!dark" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+            <svg x-show="dark" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          </button>
+
+          <!-- User menu -->
+          <div x-data="{ open: false }" class="relative">
+            <button @click="open = !open" type="button" class="flex items-center gap-2 px-2 py-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-sm">
+              <span class="h-7 w-7 rounded-full bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 flex items-center justify-center text-xs font-semibold">
+                {{ request.user.username|slice:":2"|upper }}
+              </span>
+              <span class="hidden md:inline text-xs font-medium">{{ request.user.username }}</span>
+            </button>
+            <div x-show="open" x-cloak @click.away="open = false" class="absolute right-0 mt-1 w-48 rounded-md bg-white dark:bg-slate-900 shadow-lg ring-1 ring-black/5 dark:ring-slate-700 py-1 z-30 text-xs">
+              <div class="px-3 py-2 border-b border-slate-100 dark:border-slate-800">
+                <div class="font-medium text-slate-900 dark:text-white">{{ request.user.get_full_name|default:request.user.username }}</div>
+                <div class="text-slate-500 capitalize">{{ user_role|default:"viewer"|cut:"_" }}</div>
+              </div>
+              <a href="{% url 'accounts:profile' %}" class="block px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-800">Profile</a>
+              <a href="{% url 'accounts:password_change' %}" class="block px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-800">Change Password</a>
+              <form method="post" action="{% url 'accounts:logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="w-full text-left px-3 py-1.5 text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800">Sign Out</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Flash messages -->
+      {% if messages %}
+      <div class="px-6 pt-4 space-y-2">
+        {% for message in messages %}
+        <div class="px-4 py-2.5 rounded-md text-sm border flex items-center justify-between
+          {% if message.tags == 'error' %}bg-rose-50 border-rose-200 text-rose-800 dark:bg-rose-950/50 dark:border-rose-900 dark:text-rose-200
+          {% elif message.tags == 'success' %}bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950/50 dark:border-emerald-900 dark:text-emerald-200
+          {% else %}bg-blue-50 border-blue-200 text-blue-800 dark:bg-blue-950/50 dark:border-blue-900 dark:text-blue-200{% endif %}">
+          <span class="break-all">{{ message }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <!-- Main content -->
+      <main class="flex-1 p-6">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

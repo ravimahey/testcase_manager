@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}{% if is_create %}Report Defect{% else %}Edit {{ defect.defect_id }}{% endif %}{% endblock %}
+{% block subnav %}{% if project %}{% include "projects/_subnav.html" %}{% endif %}{% endblock %}
+{% block content %}
+<div class="max-w-2xl mx-auto">
+    <h1 class="text-lg font-semibold mb-4">{% if is_create %}Report Defect{% else %}Edit {{ defect.defect_id }}{% endif %}</h1>
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5">
+        <form method="post" enctype="multipart/form-data" class="space-y-4">
+            {% csrf_token %}
+            {% if exec_result %}<input type="hidden" name="execution_result_id" value="{{ exec_result.pk }}">{% endif %}
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div><label class="block text-xs font-medium mb-1">Project</label>{{ form.project }}</div>
+                <div class="sm:col-span-2"><label class="block text-xs font-medium mb-1">Title</label>{{ form.title }}</div>
+            </div>
+            <div><label class="block text-xs font-medium mb-1">Description</label>{{ form.description }}</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div><label class="block text-xs font-medium mb-1">Related Test Case</label>{{ form.test_case }}</div>
+                <div><label class="block text-xs font-medium mb-1">Related Execution</label>{{ form.execution }}</div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <div><label class="block text-xs font-medium mb-1">Severity</label>{{ form.severity }}</div>
+                <div><label class="block text-xs font-medium mb-1">Priority</label>{{ form.priority }}</div>
+                <div><label class="block text-xs font-medium mb-1">Status</label>{{ form.status }}</div>
+                <div><label class="block text-xs font-medium mb-1">Assigned To</label>{{ form.assigned_to }}</div>
+            </div>
+            {% if is_create %}
+            <div>
+                <label class="block text-xs font-medium mb-1">Optional Attachment</label>
+                <input type="file" name="attachment" class="text-xs !w-auto">
+            </div>
+            {% endif %}
+            <div class="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <a href="{% if project %}{% url 'defects:project_list' project.key %}{% else %}{% url 'defects:list' %}{% endif %}" class="px-3 py-1.5 rounded border border-slate-300 text-xs">Cancel</a>
+                <button type="submit" class="px-4 py-1.5 rounded bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium">Save Defect</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

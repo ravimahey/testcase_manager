@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Edit Tag — {{ tag.name }}{% endblock %}
+{% block subnav %}{% include "projects/_subnav.html" %}{% endblock %}
+{% block content %}
+<div class="max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5">
+    <h1 class="text-base font-semibold mb-4">Edit Tag</h1>
+    <form method="post" class="space-y-4">
+        {% csrf_token %}
+        <div><label class="block text-xs font-medium mb-1">Name</label>{{ form.name }}</div>
+        <div><label class="block text-xs font-medium mb-1">Color</label>{{ form.color }}</div>
+        <div class="flex justify-end gap-2">
+            <a href="{% url 'testcases:tags' project.key %}" class="px-3 py-1.5 rounded border border-slate-300 text-xs">Cancel</a>
+            <button type="submit" class="px-4 py-1.5 rounded bg-indigo-600 text-white text-xs font-medium">Save</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

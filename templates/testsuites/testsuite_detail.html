@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% load core_tags %}
+{% block title %}{{ suite.suite_id }} — {{ suite.name }}{% endblock %}
+{% block subnav %}{% include "projects/_subnav.html" %}{% endblock %}
+{% block content %}
+<div class="space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+        <div>
+            <div class="flex items-center gap-2">
+                <span class="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">{{ suite.suite_id }}</span>
+                <span class="text-xs text-slate-500">{{ suite.get_suite_type_display }}</span>
+            </div>
+            <h1 class="text-lg font-semibold mt-1.5">{{ suite.name }}</h1>
+            {% if suite.description %}<p class="text-xs text-slate-500 mt-1">{{ suite.description }}</p>{% endif %}
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+            {% if perm_can_execute_tests %}
+            <a href="/executions/create/?project={{ suite.project.key }}&suite={{ suite.pk }}" class="px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium">Execute Suite</a>
+            {% endif %}
+            {% if perm_can_manage_suites %}
+            <a href="{% url 'testsuites:edit' suite.pk %}" class="px-3 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-medium">Edit</a>
+            <form action="{% url 'testsuites:duplicate' suite.pk %}" method="post" class="inline">
+                {% csrf_token %}
+                <button type="submit" class="px-3 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-medium">Duplicate</button>
+            </form>
+            <form action="{% url 'testsuites:archive' suite.pk %}" method="post" class="inline">
+                {% csrf_token %}
+                <button type="submit" class="px-3 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-medium">
+                    {% if suite.is_archived %}Restore{% else %}Archive{% endif %}
+                </button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Suite Test Cases -->
+        <div class="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h2 class="text-sm font-semibold">Test Cases in Suite ({{ suite_cases|length }})</h2>
+            </div>
+            <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[11px]">
+                    <tr>
+                        <th class="px-3 py-2 w-10">#</th>
+                        <th class="px-3 py-2">Case ID</th>
+                        <th class="px-3 py-2">Title</th>
+                        <th class="px-3 py-2">Priority</th>
+                        {% if perm_can_manage_suites %}<th class="px-3 py-2 text-right">Actions</th>{% endif %}
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                    {% for sc in suite_cases %}
+                    <tr>
+                        <td class="px-3 py-2 font-mono text-slate-400">{{ sc.order }}</td>
+                        <td class="px-3 py-2 font-mono text-indigo-600"><a href="{% url 'testcases:detail' sc.test_case.pk %}">{{ sc.test_case.case_id }}</a></td>
+                        <td class="px-3 py-2 font-medium">{{ sc.test_case.title }}</td>
+                        <td class="px-3 py-2"><span class="px-2 py-0.5 rounded text-[11px] ring-1 ring-inset {{ sc.test_case.priority|status_badge_class }}">{{ sc.test_case.get_priority_display }}</span></td>
+                        {% if perm_can_manage_suites %}
+                        <td class="px-3 py-2 text-right space-x-1 whitespace-nowrap">
+                            <form action="{% url 'testsuites:reorder_case' suite.pk sc.test_case.pk 'up' %}" method="post" class="inline">{% csrf_token %}<button class="px-1.5 py-0.5 border rounded">↑</button></form>
+                            <form action="{% url 'testsuites:reorder_case' suite.pk sc.test_case.pk 'down' %}" method="post" class="inline">{% csrf_token %}<button class="px-1.5 py-0.5 border rounded">↓</button></form>
+                            <form action="{% url 'testsuites:remove_case' suite.pk sc.test_case.pk %}" method="post" class="inline">{% csrf_token %}<button class="text-rose-600 hover:underline ml-1">Remove</button></form>
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="5" class="px-4 py-6 text-center text-slate-500">No test cases in this suite yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Add Existing Test Cases + Past Executions -->
+        <div class="space-y-5">
+            {% if perm_can_manage_suites %}
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+                <h2 class="text-sm font-semibold mb-2">Add Existing Test Cases</h2>
+                {% if available_cases %}
+                <form action="{% url 'testsuites:add_cases' suite.pk %}" method="post" class="space-y-3">
+                    {% csrf_token %}
+                    <div class="max-h-60 overflow-y-auto border border-slate-200 dark:border-slate-700 rounded p-2 space-y-1.5 text-xs">
+                        {% for tc in available_cases %}
+                        <label class="flex items-start gap-2 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 p-1 rounded">
+                            <input type="checkbox" name="case_ids" value="{{ tc.pk }}" class="mt-0.5">
+                            <span><span class="font-mono text-indigo-600">{{ tc.case_id }}</span> {{ tc.title }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                    <button type="submit" class="w-full py-1.5 rounded bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium">Add Selected Cases</button>
+                </form>
+                {% else %}
+                <p class="text-xs text-slate-500">All active test cases in {{ suite.project.key }} are already in this suite.</p>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+                <h2 class="text-sm font-semibold mb-2">Execution History</h2>
+                {% if past_executions %}
+                <ul class="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                    {% for ex in past_executions %}
+                    <li class="py-2 flex items-center justify-between">
+                        <a href="/executions/{{ ex.pk }}/run/" class="font-medium text-indigo-600 hover:underline">{{ ex.execution_id }} — {{ ex.name }}</a>
+                        <span class="px-2 py-0.5 rounded text-[10px] ring-1 ring-inset {{ ex.status|status_badge_class }}">{{ ex.get_status_display }}</span>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="text-xs text-slate-500">This suite has not been executed yet.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

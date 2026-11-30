@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Start Test Execution{% endblock %}
+{% block subnav %}{% if project %}{% include "projects/_subnav.html" %}{% endif %}{% endblock %}
+{% block content %}
+<div class="max-w-2xl mx-auto">
+    <h1 class="text-lg font-semibold mb-4">Start New Test Execution</h1>
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5">
+        <form method="post" class="space-y-4">
+            {% csrf_token %}
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div><label class="block text-xs font-medium mb-1">Project</label>{{ form.project }}</div>
+                <div><label class="block text-xs font-medium mb-1">Execution Name</label>{{ form.name }}</div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div><label class="block text-xs font-medium mb-1">Environment</label>{{ form.environment }}</div>
+                <div><label class="block text-xs font-medium mb-1">Priority</label>{{ form.priority }}</div>
+            </div>
+            <div>
+                <label class="block text-xs font-medium mb-1">Select Test Suites</label>
+                <div class="max-h-40 overflow-y-auto border border-slate-200 dark:border-slate-700 rounded p-2.5 space-y-1.5 text-xs">
+                    {% for checkbox in form.suites %}
+                    <label class="flex items-center gap-2">{{ checkbox.tag }} {{ checkbox.choice_label }}</label>
+                    {% empty %}
+                    <p class="text-slate-400">No active suites in this project.</p>
+                    {% endfor %}
+                </div>
+                {% if form.suites.errors %}<p class="text-xs text-rose-600 mt-1">{{ form.suites.errors.0 }}</p>{% endif %}
+            </div>
+            <div>
+                <label class="block text-xs font-medium mb-1">Assign Testers</label>
+                <div class="flex flex-wrap gap-3 border border-slate-200 dark:border-slate-700 rounded p-2.5 max-h-28 overflow-y-auto text-xs">
+                    {% for checkbox in form.assigned_users %}
+                    <label class="inline-flex items-center gap-1.5">{{ checkbox.tag }} {{ checkbox.choice_label }}</label>
+                    {% endfor %}
+                </div>
+            </div>
+            <div><label class="block text-xs font-medium mb-1">Notes</label>{{ form.notes }}</div>
+            <div class="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <a href="{% if project %}{% url 'executions:project_list' project.key %}{% else %}{% url 'executions:list' %}{% endif %}" class="px-3 py-1.5 rounded border border-slate-300 text-xs">Cancel</a>
+                <button type="submit" class="px-4 py-1.5 rounded bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium">Create &amp; Start Runner</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}{% if is_create %}New Test Case{% else %}Edit {{ tc.case_id }}{% endif %}{% endblock %}
+{% block subnav %}{% if project %}{% include "projects/_subnav.html" %}{% endif %}{% endblock %}
+{% block content %}
+<div class="max-w-4xl mx-auto">
+    <h1 class="text-lg font-semibold mb-4">{% if is_create %}Create Test Case{% else %}Edit {{ tc.case_id }}{% endif %}</h1>
+    <form method="post" class="space-y-6">
+        {% csrf_token %}
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-xs font-medium mb-1">Project</label>
+                    {{ form.project }}
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-medium mb-1">Title</label>
+                    {{ form.title }}
+                    {% if form.title.errors %}<p class="text-xs text-rose-600 mt-1">{{ form.title.errors.0 }}</p>{% endif %}
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs font-medium mb-1">Description</label>
+                {{ form.description }}
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-medium mb-1">Preconditions</label>
+                    {{ form.preconditions }}
+                </div>
+                <div>
+                    <label class="block text-xs font-medium mb-1">Overall Expected Result</label>
+                    {{ form.expected_result }}
+                </div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <div><label class="block text-xs font-medium mb-1">Priority</label>{{ form.priority }}</div>
+                <div><label class="block text-xs font-medium mb-1">Status</label>{{ form.status }}</div>
+                <div><label class="block text-xs font-medium mb-1">Type</label>{{ form.case_type }}</div>
+                <div><label class="block text-xs font-medium mb-1">Component</label>{{ form.component }}</div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div><label class="block text-xs font-medium mb-1">Assigned To</label>{{ form.assigned_to }}</div>
+                <div>
+                    <label class="block text-xs font-medium mb-1">Tags</label>
+                    <div class="flex flex-wrap gap-3 p-2 rounded border border-slate-200 dark:border-slate-700 max-h-28 overflow-y-auto text-xs">
+                        {% for checkbox in form.tags %}
+                        <label class="inline-flex items-center gap-1.5">{{ checkbox.tag }} {{ checkbox.choice_label }}</label>
+                        {% empty %}
+                        <span class="text-slate-400">No tags in this project yet.</span>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dynamic Test Steps -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5"
+             x-data="{
+                 addStep() {
+                     const container = document.getElementById('steps-container');
+                     const totalInput = document.getElementById('id_steps-TOTAL_FORMS');
+                     const idx = parseInt(totalInput.value, 10);
+                     const tpl = document.getElementById('empty-step-template').innerHTML.replace(/__prefix__/g, idx);
+                     container.insertAdjacentHTML('beforeend', tpl);
+                     totalInput.value = idx + 1;
+                     this.renumber();
+                 },
+                 renumber() {
+                     const rows = document.querySelectorAll('#steps-container .step-row');
+                     let n = 1;
+                     rows.forEach(r => {
+                         if (r.style.display !== 'none') {
+                             const numInput = r.querySelector('.step-number-input');
+                             if (numInput) numInput.value = n++;
+                         }
+                     });
+                 },
+                 moveUp(el) {
+                     const row = el.closest('.step-row');
+                     if (row.previousElementSibling) {
+                         row.parentNode.insertBefore(row, row.previousElementSibling);
+                         this.renumber();
+                     }
+                 },
+                 moveDown(el) {
+                     const row = el.closest('.step-row');
+                     if (row.nextElementSibling) {
+                         row.parentNode.insertBefore(row.nextElementSibling, row);
+                         this.renumber();
+                     }
+                 },
+                 removeRow(el) {
+                     const row = el.closest('.step-row');
+                     const del = row.querySelector('input[type=checkbox][name$=-DELETE]');
+                     if (del) { del.checked = true; }
+                     row.style.display = 'none';
+                     this.renumber();
+                 }
+             }">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-sm font-semibold">Test Steps</h2>
+                <button type="button" @click="addStep()" class="px-3 py-1 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-xs font-medium">+ Add Step</button>
+            </div>
+            {{ formset.management_form }}
+            <div id="steps-container" class="space-y-3">
+                {% for sform in formset %}
+                <div class="step-row border border-slate-200 dark:border-slate-700 rounded-md p-3 bg-slate-50/50 dark:bg-slate-800/30">
+                    {{ sform.id }}
+                    <div class="hidden">{{ sform.DELETE }}</div>
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-medium text-slate-500">Step #</span>
+                            <div class="w-16">{{ sform.step_number }}</div>
+                        </div>
+                        <div class="flex items-center gap-2 text-xs">
+                            <button type="button" @click="moveUp($el)" class="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-600">↑</button>
+                            <button type="button" @click="moveDown($el)" class="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-600">↓</button>
+                            <button type="button" @click="removeRow($el)" class="text-rose-600 hover:underline">Remove</button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div><label class="block text-[11px] text-slate-500 mb-1">Action</label>{{ sform.action }}</div>
+                        <div><label class="block text-[11px] text-slate-500 mb-1">Expected Result</label>{{ sform.expected_result }}</div>
+                        <div><label class="block text-[11px] text-slate-500 mb-1">Test Data</label>{{ sform.test_data }}</div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            <template id="empty-step-template">
+                <div class="step-row border border-slate-200 dark:border-slate-700 rounded-md p-3 bg-slate-50/50 dark:bg-slate-800/30">
+                    {{ formset.empty_form.id }}
+                    <div class="hidden">{{ formset.empty_form.DELETE }}</div>
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-medium text-slate-500">Step #</span>
+                            <div class="w-16">{{ formset.empty_form.step_number }}</div>
+                        </div>
+                        <div class="flex items-center gap-2 text-xs">
+                            <button type="button" @click="moveUp($el)" class="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-600">↑</button>
+                            <button type="button" @click="moveDown($el)" class="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-600">↓</button>
+                            <button type="button" @click="removeRow($el)" class="text-rose-600 hover:underline">Remove</button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div><label class="block text-[11px] text-slate-500 mb-1">Action</label>{{ formset.empty_form.action }}</div>
+                        <div><label class="block text-[11px] text-slate-500 mb-1">Expected Result</label>{{ formset.empty_form.expected_result }}</div>
+                        <div><label class="block text-[11px] text-slate-500 mb-1">Test Data</label>{{ formset.empty_form.test_data }}</div>
+                    </div>
+                </div>
+            </template>
+        </div>
+
+        <div class="flex justify-end gap-2">
+            <a href="{% if project %}{% url 'testcases:project_list' project.key %}{% else %}{% url 'testcases:list' %}{% endif %}" class="px-3 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-medium">Cancel</a>
+            <button type="submit" class="px-4 py-1.5 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium">Save Test Case</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

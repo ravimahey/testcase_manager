@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% load core_tags %}
+{% block title %}{{ execution.execution_id }} — Test Runner{% endblock %}
+{% block subnav %}{% include "projects/_subnav.html" %}{% endblock %}
+{% block content %}
+<div class="space-y-4">
+    <!-- Runner Header -->
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div>
+            <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">{{ execution.execution_id }}</span>
+                <h1 class="text-base font-semibold">{{ execution.name }}</h1>
+                <span class="px-2 py-0.5 rounded text-[11px] ring-1 ring-inset {{ execution.status|status_badge_class }}">{{ execution.get_status_display }}</span>
+                <span class="text-xs text-slate-500">Env: <strong>{{ execution.environment }}</strong></span>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-1">
+                Suites: {% for s in execution.suites.all %}<span class="font-mono">{{ s.suite_id }}</span>{% if not forloop.last %}, {% endif %}{% endfor %}
+            </p>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+            {% if perm_can_execute_tests and execution.status != 'completed' and execution.status != 'aborted' %}
+            <form action="{% url 'executions:complete' execution.pk %}" method="post" class="inline">
+                {% csrf_token %}
+                <button type="submit" name="action" value="complete" class="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium">Complete Execution</button>
+                <button type="submit" name="action" value="abort" class="px-3 py-1.5 rounded border border-rose-300 text-rose-600 hover:bg-rose-50 text-xs font-medium ml-1">Abort</button>
+            </form>
+            {% endif %}
+            {% if perm_can_delete_executions %}
+            <form action="{% url 'executions:delete' execution.pk %}" method="post" class="inline" onsubmit="return confirm('Permanently delete this execution history?');">
+                {% csrf_token %}
+                <button type="submit" class="px-3 py-1.5 rounded border border-slate-300 text-xs text-slate-500 hover:text-rose-600">Delete</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Split Runner Layout -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <!-- Left Panel: Progress & Case List -->
+        <div class="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+            <div class="p-3.5 border-b border-slate-200 dark:border-slate-800 space-y-2">
+                <div class="flex items-center justify-between text-xs">
+                    <span class="font-semibold">Progress ({{ stats.executed }}/{{ stats.total }})</span>
+                    <span class="font-mono font-semibold">{{ stats.progress_pct }}%</span>
+                </div>
+                <div class="h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex">
+                    <div class="bg-emerald-500 h-full" style="width: {{ stats.pass_pct }}%"></div>
+                    <div class="bg-rose-500 h-full" style="width: {{ stats.fail_pct }}%"></div>
+                </div>
+                <div class="flex items-center justify-between text-[11px] text-slate-500">
+                    <span class="text-emerald-600 font-medium">{{ stats.passed }} Pass</span>
+                    <span class="text-rose-600 font-medium">{{ stats.failed }} Fail</span>
+                    <span class="text-amber-600 font-medium">{{ stats.blocked }} Blocked</span>
+                    <span>{{ stats.skipped }} Skip</span>
+                    <span>{{ stats.not_run }} Left</span>
+                </div>
+            </div>
+            <div class="max-h-[540px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                {% for r in results %}
+                <a href="?result={{ r.pk }}"
+                   class="block px-3.5 py-2.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-800/60 {% if current_result and r.pk == current_result.pk %}bg-indigo-50/70 dark:bg-indigo-950/40 border-l-2 border-indigo-600{% endif %}">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-mono text-[11px] text-slate-500">{{ r.case_id_snapshot }}</span>
+                        <span class="px-1.5 py-0.5 rounded text-[10px] font-medium ring-1 ring-inset {{ r.status|status_badge_class }}">{{ r.get_status_display }}</span>
+                    </div>
+                    <p class="font-medium text-slate-900 dark:text-slate-100 mt-0.5 truncate">{{ r.title_snapshot }}</p>
+                </a>
+                {% empty %}
+                <p class="p-4 text-xs text-slate-500 text-center">No test cases in this execution.</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Main Panel: Current Test Case Snapshot & Controls -->
+        <div class="lg:col-span-8 space-y-4">
+            {% if current_result %}
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+                <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-mono text-xs font-semibold text-indigo-600">{{ current_result.case_id_snapshot }}</span>
+                            <span class="px-2 py-0.5 rounded text-[11px] ring-1 ring-inset {{ current_result.status|status_badge_class }}">{{ current_result.get_status_display }}</span>
+                            <span class="px-2 py-0.5 rounded text-[11px] ring-1 ring-inset {{ current_result.priority_snapshot|status_badge_class }}">{{ current_result.priority_snapshot|title }}</span>
+                        </div>
+                        <h2 class="text-base font-semibold mt-1">{{ current_result.title_snapshot }}</h2>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0 text-xs">
+                        {% if prev_result %}
+                        <a href="?result={{ prev_result.pk }}" class="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-50">← Prev</a>
+                        {% endif %}
+                        {% if next_result %}
+                        <a href="?result={{ next_result.pk }}" class="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-50">Next →</a>
+                        {% endif %}
+                    </div>
+                </div>
+
+                {% if current_result.description_snapshot %}
+                <div class="text-xs"><span class="font-semibold text-slate-600 dark:text-slate-400 block mb-0.5">Description</span><p class="whitespace-pre-line">{{ current_result.description_snapshot }}</p></div>
+                {% endif %}
+                {% if current_result.preconditions_snapshot %}
+                <div class="text-xs"><span class="font-semibold text-slate-600 dark:text-slate-400 block mb-0.5">Preconditions</span><p class="whitespace-pre-line">{{ current_result.preconditions_snapshot }}</p></div>
+                {% endif %}
+
+                <!-- Snapshot Steps -->
+                <div>
+                    <h3 class="text-xs font-semibold text-slate-600 dark:text-slate-400 mb-2">Test Steps</h3>
+                    <div class="border border-slate-200 dark:border-slate-800 rounded overflow-hidden">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-500 text-[11px]">
+                                <tr>
+                                    <th class="px-3 py-1.5 w-10">#</th>
+                                    <th class="px-3 py-1.5">Action</th>
+                                    <th class="px-3 py-1.5">Expected Result</th>
+                                    <th class="px-3 py-1.5">Data</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                                {% for s in current_result.steps_snapshot %}
+                                <tr>
+                                    <td class="px-3 py-2 font-mono text-slate-400">{{ s.step_number }}</td>
+                                    <td class="px-3 py-2 whitespace-pre-line">{{ s.action }}</td>
+                                    <td class="px-3 py-2 whitespace-pre-line text-slate-600 dark:text-slate-300">{{ s.expected_result|default:"—" }}</td>
+                                    <td class="px-3 py-2 font-mono text-[11px] text-slate-500">{{ s.test_data|default:"—" }}</td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="4" class="px-3 py-3 text-center text-slate-400">No steps recorded in snapshot.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                {% if current_result.expected_result_snapshot %}
+                <div class="text-xs"><span class="font-semibold text-slate-600 dark:text-slate-400 block mb-0.5">Overall Expected Result</span><p class="whitespace-pre-line">{{ current_result.expected_result_snapshot }}</p></div>
+                {% endif %}
+
+                <!-- Execution Controls -->
+                {% if perm_can_execute_tests and execution.status != 'completed' and execution.status != 'aborted' %}
+                <form action="{% url 'executions:update_result' execution.pk current_result.pk %}" method="post" class="space-y-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                    {% csrf_token %}
+                    <input type="hidden" name="next_result_pk" value="{{ next_result.pk|default:current_result.pk }}">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div><label class="block text-xs font-medium mb-1">Actual Result</label>{{ result_form.actual_result }}</div>
+                        <div><label class="block text-xs font-medium mb-1">Execution Comment</label>{{ result_form.comment }}</div>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="submit" name="status" value="pass" class="px-3.5 py-1.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium">✓ Pass</button>
+                            <button type="submit" name="status" value="fail" class="px-3.5 py-1.5 rounded bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium">✕ Fail</button>
+                            <button type="submit" name="status" value="blocked" class="px-3.5 py-1.5 rounded bg-amber-500 hover:bg-amber-600 text-white text-xs font-medium">! Blocked</button>
+                            <button type="submit" name="status" value="skipped" class="px-3 py-1.5 rounded bg-slate-500 hover:bg-slate-600 text-white text-xs font-medium">Skip</button>
+                            <button type="submit" name="status" value="not_run" class="px-3 py-1.5 rounded border border-slate-300 dark:border-slate-700 text-xs font-medium">Reset</button>
+                        </div>
+                        {% if perm_can_report_defects %}
+                        <a href="/defects/create/?project={{ execution.project.key }}&execution={{ execution.pk }}&result={{ current_result.pk }}{% if current_result.test_case_id %}&case={{ current_result.test_case_id }}{% endif %}"
+                           class="px-3 py-1.5 rounded border border-rose-300 text-rose-600 hover:bg-rose-50 text-xs font-medium">
+                            + Report Defect
+                        </a>
+                        {% endif %}
+                    </div>
+                </form>
+                {% endif %}
+
+                <!-- Evidence Attachments -->
+                <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-semibold text-slate-600 dark:text-slate-400">Evidence Attachments ({{ current_result.attachments.count }})</h3>
+                    </div>
+                    {% if current_result.attachments.all %}
+                    <ul class="flex flex-wrap gap-2 text-xs">
+                        {% for att in current_result.attachments.all %}
+                        <li>
+                            <a href="{{ att.file.url }}" target="_blank" class="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-800 hover:underline">
+                                📎 {{ att.original_filename }}
+                            </a>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
+                    {% if perm_can_execute_tests and execution.status != 'completed' and execution.status != 'aborted' %}
+                    <form action="{% url 'executions:upload_attachment' execution.pk current_result.pk %}" method="post" enctype="multipart/form-data" class="flex items-center gap-2">
+                        {% csrf_token %}
+                        <input type="file" name="file" required class="text-xs !w-auto">
+                        <button type="submit" class="px-3 py-1 rounded border border-slate-300 dark:border-slate-700 text-xs font-medium">Upload Evidence</button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

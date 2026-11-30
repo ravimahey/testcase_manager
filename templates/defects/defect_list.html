@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% load core_tags %}
+{% block title %}Defects{% endblock %}
+{% block subnav %}{% if project %}{% include "projects/_subnav.html" %}{% endif %}{% endblock %}
+{% block content %}
+<div class="space-y-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+            <h1 class="text-lg font-semibold">Defects{% if project %} — {{ project.name }}{% endif %}</h1>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Lightweight bug tracking linked to test cases and executions.</p>
+        </div>
+        {% if perm_can_report_defects %}
+        <a href="{% if project %}{% url 'defects:project_create' project.key %}{% else %}{% url 'defects:create' %}{% endif %}"
+           class="px-3.5 py-1.5 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium">
+            + Report Defect
+        </a>
+        {% endif %}
+    </div>
+
+    <form method="get" class="flex flex-wrap items-center gap-2 bg-white dark:bg-slate-900 p-3 rounded-lg border border-slate-200 dark:border-slate-800 text-xs">
+        <input type="search" name="q" value="{{ query }}" placeholder="Search defect ID or title..." class="!w-56 !py-1.5">
+        <select name="status" class="!w-36 !py-1.5">
+            <option value="">All Statuses</option>
+            {% for val, label in status_choices %}<option value="{{ val }}" {% if status == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <select name="severity" class="!w-36 !py-1.5">
+            <option value="">All Severities</option>
+            {% for val, label in severity_choices %}<option value="{{ val }}" {% if severity == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <button type="submit" class="px-3 py-1.5 rounded bg-slate-900 dark:bg-slate-700 text-white font-medium">Filter</button>
+    </form>
+
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[11px]">
+                    <tr>
+                        <th class="px-4 py-2.5">ID</th>
+                        <th class="px-4 py-2.5">Title</th>
+                        <th class="px-4 py-2.5">Severity</th>
+                        <th class="px-4 py-2.5">Status</th>
+                        <th class="px-4 py-2.5">Linked Case / Run</th>
+                        <th class="px-4 py-2.5">Assignee</th>
+                        <th class="px-4 py-2.5 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                    {% for d in page_obj %}
+                    <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                        <td class="px-4 py-2.5 font-mono font-medium text-indigo-600 dark:text-indigo-400">
+                            <a href="{% url 'defects:detail' d.pk %}">{{ d.defect_id }}</a>
+                        </td>
+                        <td class="px-4 py-2.5">
+                            <a href="{% url 'defects:detail' d.pk %}" class="font-medium text-slate-900 dark:text-white hover:underline">{{ d.title }}</a>
+                            <span class="ml-1.5 text-[10px] text-slate-400">{{ d.project.key }}</span>
+                        </td>
+                        <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded text-[11px] ring-1 ring-inset {{ d.severity|status_badge_class }}">{{ d.get_severity_display }}</span></td>
+                        <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded text-[11px] ring-1 ring-inset {{ d.status|status_badge_class }}">{{ d.get_status_display }}</span></td>
+                        <td class="px-4 py-2.5 font-mono text-[11px] text-slate-500">
+                            {% if d.test_case %}<a href="{% url 'testcases:detail' d.test_case.pk %}" class="hover:underline">{{ d.test_case.case_id }}</a>{% endif %}
+                            {% if d.execution %} · <a href="{% url 'executions:runner' d.execution.pk %}" class="hover:underline">{{ d.execution.execution_id }}</a>{% endif %}
+                        </td>
+                        <td class="px-4 py-2.5 text-slate-500">{{ d.assigned_to.username|default:"Unassigned" }}</td>
+                        <td class="px-4 py-2.5 text-right">
+                            <a href="{% url 'defects:detail' d.pk %}" class="text-indigo-600 hover:underline">View</a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="7" class="px-4 py-8 text-center text-slate-500">No defects found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

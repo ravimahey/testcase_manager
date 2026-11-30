@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% load core_tags %}
+{% block title %}Test Suites{% endblock %}
+{% block subnav %}{% if project %}{% include "projects/_subnav.html" %}{% endif %}{% endblock %}
+{% block content %}
+<div class="space-y-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+            <h1 class="text-lg font-semibold">Test Suites{% if project %} — {{ project.name }}{% endif %}</h1>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Group reusable test cases for structured execution.</p>
+        </div>
+        {% if perm_can_manage_suites %}
+        <a href="{% if project %}{% url 'testsuites:project_create' project.key %}{% else %}{% url 'testsuites:create' %}{% endif %}"
+           class="px-3.5 py-1.5 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium">
+            + New Test Suite
+        </a>
+        {% endif %}
+    </div>
+
+    <form method="get" class="flex flex-wrap items-center gap-2 bg-white dark:bg-slate-900 p-3 rounded-lg border border-slate-200 dark:border-slate-800 text-xs">
+        <input type="search" name="q" value="{{ query }}" placeholder="Search suites..." class="!w-56 !py-1.5">
+        <select name="type" class="!w-40 !py-1.5">
+            <option value="">All Types</option>
+            {% for val, label in type_choices %}<option value="{{ val }}" {% if suite_type == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <select name="tag" class="!w-36 !py-1.5">
+            <option value="">All Tags</option>
+            {% for t in tags %}<option value="{{ t.pk }}" {% if tag_id == t.pk|stringformat:"s" %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
+        </select>
+        <label class="flex items-center gap-1 text-slate-600 dark:text-slate-400">
+            <input type="checkbox" name="archived" value="1" {% if show_archived %}checked{% endif %}> Archived
+        </label>
+        <button type="submit" class="px-3 py-1.5 rounded bg-slate-900 dark:bg-slate-700 text-white font-medium">Filter</button>
+    </form>
+
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[11px]">
+                    <tr>
+                        <th class="px-4 py-2.5">Suite ID</th>
+                        <th class="px-4 py-2.5">Name</th>
+                        <th class="px-4 py-2.5">Type</th>
+                        <th class="px-4 py-2.5">Cases</th>
+                        <th class="px-4 py-2.5">Tags</th>
+                        <th class="px-4 py-2.5 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                    {% for s in page_obj %}
+                    <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                        <td class="px-4 py-2.5 font-mono font-medium text-indigo-600 dark:text-indigo-400">
+                            <a href="{% url 'testsuites:detail' s.pk %}">{{ s.suite_id }}</a>
+                        </td>
+                        <td class="px-4 py-2.5">
+                            <a href="{% url 'testsuites:detail' s.pk %}" class="font-medium text-slate-900 dark:text-white hover:underline">{{ s.name }}</a>
+                            <span class="ml-1.5 text-[10px] text-slate-400">{{ s.project.key }}</span>
+                        </td>
+                        <td class="px-4 py-2.5">{{ s.get_suite_type_display }}</td>
+                        <td class="px-4 py-2.5">{{ s.case_count }}</td>
+                        <td class="px-4 py-2.5">
+                            <div class="flex flex-wrap gap-1">
+                                {% for tag in s.tags.all %}
+                                <span class="px-1.5 py-0.5 rounded text-[10px] font-medium text-white" style="background-color: {{ tag.color }};">{{ tag.name }}</span>
+                                {% endfor %}
+                            </div>
+                        </td>
+                        <td class="px-4 py-2.5 text-right space-x-2">
+                            <a href="{% url 'testsuites:detail' s.pk %}" class="text-indigo-600 hover:underline">Open</a>
+                            {% if perm_can_execute_tests %}
+                            <a href="/executions/create/?project={{ s.project.key }}&suite={{ s.pk }}" class="text-emerald-600 hover:underline">Run</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="px-4 py-8 text-center text-slate-500">No test suites found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

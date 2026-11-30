@@ -1,0 +1,24 @@
+{% extends "auth_base.html" %}
+{% block title %}Accept Invitation{% endblock %}
+{% block content %}
+<h2 class="text-base font-semibold text-slate-900 mb-1">Activate your account</h2>
+<p class="text-xs text-slate-500 mb-4">Invited as <strong>{{ invitation.get_role_display }}</strong> ({{ invitation.email }}).</p>
+{% if request.user.is_authenticated %}
+<div class="mb-4 p-2.5 rounded bg-amber-50 border border-amber-200 text-[11px] text-amber-800">
+    You are currently signed in as <strong>{{ request.user.username }}</strong>. To avoid session/CSRF conflicts when testing in the same browser, open this link in a Private/Incognito window, or avoid signing out in another tab before submitting.
+</div>
+{% endif %}
+<form method="post" class="space-y-3">
+    {% csrf_token %}
+    {% for field in form %}
+    <div>
+        <label class="block text-xs font-medium text-slate-700 mb-1">{{ field.label }}</label>
+        {{ field }}
+        {% if field.errors %}<p class="text-xs text-rose-600 mt-1">{{ field.errors.0 }}</p>{% endif %}
+    </div>
+    {% endfor %}
+    <button type="submit" class="w-full py-2 px-4 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium">
+        Create Account &amp; Sign In
+    </button>
+</form>
+{% endblock %}

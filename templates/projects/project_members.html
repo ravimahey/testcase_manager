@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% load core_tags %}
+{% block title %}{{ project.name }} — Members{% endblock %}
+{% block subnav %}{% include "projects/_subnav.html" %}{% endblock %}
+{% block content %}
+<div class="max-w-3xl space-y-5">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+        <h2 class="text-sm font-semibold mb-3">Add Project Member</h2>
+        <form method="post" class="flex flex-wrap items-end gap-3">
+            {% csrf_token %}
+            <div class="flex-1 min-w-[200px]">
+                <label class="block text-xs font-medium text-slate-600 mb-1">User</label>
+                {{ form.user }}
+            </div>
+            <button type="submit" class="px-4 py-2 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium">Add Member</button>
+        </form>
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+        <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[11px]">
+                <tr>
+                    <th class="px-4 py-2.5">User</th>
+                    <th class="px-4 py-2.5">Role</th>
+                    <th class="px-4 py-2.5">Added</th>
+                    <th class="px-4 py-2.5 text-right">Action</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                {% for m in memberships %}
+                <tr>
+                    <td class="px-4 py-2.5 font-medium">{{ m.user.get_full_name|default:m.user.username }} <span class="text-slate-400">@{{ m.user.username }}</span></td>
+                    <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded text-[11px] ring-1 ring-inset {{ m.user.profile.role|status_badge_class }}">{{ m.user.profile.get_role_display }}</span></td>
+                    <td class="px-4 py-2.5 text-slate-500">{{ m.added_at|date:"M d, Y" }}</td>
+                    <td class="px-4 py-2.5 text-right">
+                        <form action="{% url 'projects:member_remove' project.key m.user.pk %}" method="post" class="inline">
+                            {% csrf_token %}
+                            <button type="submit" class="text-rose-600 hover:underline">Remove</button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" class="px-4 py-6 text-center text-slate-500">No members yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

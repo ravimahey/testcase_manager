@@ -1,0 +1,7 @@
+{% extends "auth_base.html" %}
+{% block title %}Invalid Invitation{% endblock %}
+{% block content %}
+<h2 class="text-base font-semibold text-rose-700 mb-2">Invitation unavailable</h2>
+<p class="text-xs text-slate-600 mb-4">This invitation link is invalid, expired, or has already been used or revoked. Please ask your administrator for a new invitation.</p>
+<a href="{% url 'accounts:login' %}" class="text-xs text-indigo-600 hover:text-indigo-500">Go to sign in</a>
+{% endblock %}

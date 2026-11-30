@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% load core_tags %}
+{% block title %}Users & Invitations{% endblock %}
+{% block content %}
+<div class="space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+            <h1 class="text-lg font-semibold">Users &amp; Contributors</h1>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Invite contributors and manage organization roles.</p>
+        </div>
+    </div>
+
+    <!-- Invite User Card -->
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+        <h2 class="text-sm font-semibold mb-3">Invite Contributor</h2>
+        <form action="{% url 'accounts:invite_user' %}" method="post" class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+            {% csrf_token %}
+            <div>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Email address</label>
+                {{ invite_form.email }}
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Role</label>
+                {{ invite_form.role }}
+            </div>
+            <div>
+                <button type="submit" class="w-full sm:w-auto px-4 py-2 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium">
+                    Send Invitation
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Pending Invitations -->
+    {% if invitations %}
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800">
+            <h2 class="text-sm font-semibold">Pending Invitations</h2>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[11px]">
+                    <tr>
+                        <th class="px-4 py-2.5">Email</th>
+                        <th class="px-4 py-2.5">Role</th>
+                        <th class="px-4 py-2.5">Expires</th>
+                        <th class="px-4 py-2.5">Invite Link</th>
+                        <th class="px-4 py-2.5 text-right">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                    {% for inv in invitations %}
+                    <tr>
+                        <td class="px-4 py-2.5 font-medium">{{ inv.email }}</td>
+                        <td class="px-4 py-2.5">
+                            <span class="px-2 py-0.5 rounded text-[11px] font-medium ring-1 ring-inset {{ inv.role|status_badge_class }}">{{ inv.get_role_display }}</span>
+                        </td>
+                        <td class="px-4 py-2.5 text-slate-500">
+                            {% if inv.is_expired %}<span class="text-rose-600">Expired</span>{% else %}{{ inv.expires_at|date:"M d, Y H:i" }}{% endif %}
+                        </td>
+                        <td class="px-4 py-2.5 font-mono text-[11px] text-slate-500 truncate max-w-xs">
+                            {% url 'accounts:accept_invitation' token=inv.token %}
+                        </td>
+                        <td class="px-4 py-2.5 text-right">
+                            <form action="{% url 'accounts:revoke_invitation' inv.pk %}" method="post" class="inline">
+                                {% csrf_token %}
+                                <button type="submit" class="text-rose-600 hover:underline">Revoke</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Users Table -->
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <h2 class="text-sm font-semibold">Organization Members ({{ users|length }})</h2>
+            <form method="get" class="flex items-center gap-2">
+                <input type="search" name="q" value="{{ query }}" placeholder="Search users..." class="!w-48 !py-1 text-xs">
+                <select name="role" class="!w-36 !py-1 text-xs" onchange="this.form.submit()">
+                    <option value="">All Roles</option>
+                    <option value="admin" {% if role_filter == 'admin' %}selected{% endif %}>Admin</option>
+                    <option value="qa_manager" {% if role_filter == 'qa_manager' %}selected{% endif %}>QA Manager</option>
+                    <option value="tester" {% if role_filter == 'tester' %}selected{% endif %}>Tester</option>
+                    <option value="viewer" {% if role_filter == 'viewer' %}selected{% endif %}>Viewer</option>
+                </select>
+            </form>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[11px]">
+                    <tr>
+                        <th class="px-4 py-2.5">User</th>
+                        <th class="px-4 py-2.5">Email</th>
+                        <th class="px-4 py-2.5">Role</th>
+                        <th class="px-4 py-2.5">Status</th>
+                        <th class="px-4 py-2.5 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                    {% for u in users %}
+                    <tr>
+                        <td class="px-4 py-2.5 font-medium">
+                            {{ u.get_full_name|default:u.username }}
+                            <span class="text-slate-400 font-normal">@{{ u.username }}</span>
+                        </td>
+                        <td class="px-4 py-2.5 text-slate-600 dark:text-slate-300">{{ u.email|default:"—" }}</td>
+                        <td class="px-4 py-2.5">
+                            {% if u != request.user %}
+                            <form action="{% url 'accounts:update_user_role' u.pk %}" method="post" class="inline">
+                                {% csrf_token %}
+                                <select name="role" onchange="this.form.submit()" class="!w-32 !py-1 text-xs">
+                                    <option value="admin" {% if u.profile.role == 'admin' %}selected{% endif %}>Admin</option>
+                                    <option value="qa_manager" {% if u.profile.role == 'qa_manager' %}selected{% endif %}>QA Manager</option>
+                                    <option value="tester" {% if u.profile.role == 'tester' %}selected{% endif %}>Tester</option>
+                                    <option value="viewer" {% if u.profile.role == 'viewer' %}selected{% endif %}>Viewer</option>
+                                </select>
+                            </form>
+                            {% else %}
+                            <span class="px-2 py-0.5 rounded text-[11px] font-medium ring-1 ring-inset {{ u.profile.role|status_badge_class }}">
+                                {{ u.profile.get_role_display }}
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-2.5">
+                            {% if u.is_active %}
+                            <span class="px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20">Active</span>
+                            {% else %}
+                            <span class="px-2 py-0.5 rounded text-[11px] font-medium bg-zinc-100 text-zinc-600 ring-1 ring-inset ring-zinc-500/20">Inactive</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-2.5 text-right">
+                            {% if u != request.user %}
+                            <form action="{% url 'accounts:toggle_user_active' u.pk %}" method="post" class="inline">
+                                {% csrf_token %}
+                                <button type="submit" class="text-xs {% if u.is_active %}text-rose-600{% else %}text-emerald-600{% endif %} hover:underline">
+                                    {% if u.is_active %}Deactivate{% else %}Activate{% endif %}
+                                </button>
+                            </form>
+                            {% else %}
+                            <span class="text-slate-400">You</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{{ project.name }} — Tags{% endblock %}
+{% block subnav %}{% include "projects/_subnav.html" %}{% endblock %}
+{% block content %}
+<div class="max-w-3xl space-y-5">
+    {% if perm_can_manage_testcases %}
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+        <h2 class="text-sm font-semibold mb-3">Create Tag</h2>
+        <form method="post" class="flex flex-wrap items-end gap-3">
+            {% csrf_token %}
+            <div class="flex-1 min-w-[200px]">
+                <label class="block text-xs font-medium mb-1">Tag Name</label>
+                {{ form.name }}
+            </div>
+            <div>
+                <label class="block text-xs font-medium mb-1">Color</label>
+                {{ form.color }}
+            </div>
+            <button type="submit" class="px-4 py-2 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium">Create Tag</button>
+        </form>
+    </div>
+    {% endif %}
+
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <h2 class="text-sm font-semibold">Project Tags ({{ tags|length }})</h2>
+            <form method="get"><input type="search" name="q" value="{{ query }}" placeholder="Search tags..." class="!w-48 !py-1 text-xs"></form>
+        </div>
+        <div class="divide-y divide-slate-100 dark:divide-slate-800">
+            {% for t in tags %}
+            <div class="px-4 py-2.5 flex items-center justify-between text-xs">
+                <span class="px-2.5 py-0.5 rounded-full text-white font-medium" style="background-color: {{ t.color }};">{{ t.name }}</span>
+                {% if perm_can_manage_testcases %}
+                <div class="space-x-3">
+                    <a href="{% url 'testcases:tag_edit' project.key t.pk %}" class="text-indigo-600 hover:underline">Edit</a>
+                    <form action="{% url 'testcases:tag_delete' project.key t.pk %}" method="post" class="inline">
+                        {% csrf_token %}
+                        <button type="submit" class="text-rose-600 hover:underline">Delete</button>
+                    </form>
+                </div>
+                {% endif %}
+            </div>
+            {% empty %}
+            <p class="px-4 py-6 text-center text-xs text-slate-500">No tags found.</p>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

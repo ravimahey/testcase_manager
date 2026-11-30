@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% load core_tags %}
+{% block title %}Test Cases{% endblock %}
+{% block subnav %}{% if project %}{% include "projects/_subnav.html" %}{% endif %}{% endblock %}
+{% block content %}
+<div class="space-y-4" x-data="{ selected: [], toggleAll(checked) { this.selected = checked ? [{% for tc in page_obj %}'{{ tc.pk }}',{% endfor %}] : []; } }">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+            <h1 class="text-lg font-semibold">Test Cases{% if project %} — {{ project.name }}{% endif %}</h1>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Manage structured test cases, steps, and tags.</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <a href="?{{ request.GET.urlencode }}&export=csv" class="px-3 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800">
+                Export CSV
+            </a>
+            {% if perm_can_manage_testcases %}
+            <a href="{% if project %}{% url 'testcases:project_create' project.key %}{% else %}{% url 'testcases:create' %}{% endif %}"
+               class="px-3.5 py-1.5 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium">
+                + New Test Case
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Filters -->
+    <form method="get" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 bg-white dark:bg-slate-900 p-3 rounded-lg border border-slate-200 dark:border-slate-800 text-xs">
+        <input type="search" name="q" value="{{ query }}" placeholder="Search ID, title, component..." class="col-span-2 !py-1.5">
+        <select name="priority" class="!py-1.5">
+            <option value="">All Priorities</option>
+            {% for val, label in priority_choices %}<option value="{{ val }}" {% if priority == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <select name="status" class="!py-1.5">
+            <option value="">All Statuses</option>
+            {% for val, label in status_choices %}<option value="{{ val }}" {% if status == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <select name="type" class="!py-1.5">
+            <option value="">All Types</option>
+            {% for val, label in type_choices %}<option value="{{ val }}" {% if case_type == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <select name="tag" class="!py-1.5">
+            <option value="">All Tags</option>
+            {% for t in tags %}<option value="{{ t.pk }}" {% if tag_id == t.pk|stringformat:"s" %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
+        </select>
+        <select name="assignee" class="!py-1.5">
+            <option value="">All Assignees</option>
+            {% for u in users %}<option value="{{ u.pk }}" {% if assignee_id == u.pk|stringformat:"s" %}selected{% endif %}>{{ u.username }}</option>{% endfor %}
+        </select>
+        <div class="flex items-center gap-2">
+            <label class="flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                <input type="checkbox" name="archived" value="1" {% if show_archived %}checked{% endif %}> Archived
+            </label>
+            <button type="submit" class="px-3 py-1.5 rounded bg-slate-900 dark:bg-slate-700 text-white font-medium">Apply</button>
+        </div>
+    </form>
+
+    <!-- Bulk Action Bar -->
+    {% if perm_can_manage_testcases %}
+    <form action="{% url 'testcases:bulk_action' %}" method="post" x-show="selected.length > 0" x-cloak
+          class="flex items-center justify-between bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 rounded-lg px-4 py-2 text-xs">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <template x-for="id in selected" :key="id">
+            <input type="hidden" name="selected_ids" :value="id">
+        </template>
+        <span class="font-medium text-indigo-800 dark:text-indigo-200"><span x-text="selected.length"></span> selected</span>
+        <div class="flex items-center gap-2">
+            {% if show_archived %}
+            <button type="submit" name="action" value="restore" class="px-3 py-1 rounded bg-emerald-600 text-white font-medium">Bulk Restore</button>
+            {% else %}
+            <button type="submit" name="action" value="archive" class="px-3 py-1 rounded bg-rose-600 text-white font-medium">Bulk Archive</button>
+            {% endif %}
+        </div>
+    </form>
+    {% endif %}
+
+    <!-- Table -->
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[11px]">
+                    <tr>
+                        {% if perm_can_manage_testcases %}
+                        <th class="px-3 py-2.5 w-8"><input type="checkbox" @change="toggleAll($event.target.checked)"></th>
+                        {% endif %}
+                        <th class="px-3 py-2.5">ID</th>
+                        <th class="px-3 py-2.5">Title</th>
+                        <th class="px-3 py-2.5">Priority</th>
+                        <th class="px-3 py-2.5">Type</th>
+                        <th class="px-3 py-2.5">Status</th>
+                        <th class="px-3 py-2.5">Tags</th>
+                        <th class="px-3 py-2.5">Assignee</th>
+                        <th class="px-3 py-2.5 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                    {% for tc in page_obj %}
+                    <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                        {% if perm_can_manage_testcases %}
+                        <td class="px-3 py-2.5"><input type="checkbox" value="{{ tc.pk }}" x-model="selected"></td>
+                        {% endif %}
+                        <td class="px-3 py-2.5 font-mono font-medium text-indigo-600 dark:text-indigo-400 whitespace-nowrap">
+                            <a href="{% url 'testcases:detail' tc.pk %}">{{ tc.case_id }}</a>
+                        </td>
+                        <td class="px-3 py-2.5">
+                            <a href="{% url 'testcases:detail' tc.pk %}" class="font-medium text-slate-900 dark:text-white hover:underline">{{ tc.title }}</a>
+                            {% if tc.component %}<span class="ml-1.5 text-[10px] text-slate-400">{{ tc.component }}</span>{% endif %}
+                        </td>
+                        <td class="px-3 py-2.5"><span class="px-2 py-0.5 rounded text-[11px] ring-1 ring-inset {{ tc.priority|status_badge_class }}">{{ tc.get_priority_display }}</span></td>
+                        <td class="px-3 py-2.5 text-slate-600 dark:text-slate-300">{{ tc.get_case_type_display }}</td>
+                        <td class="px-3 py-2.5"><span class="px-2 py-0.5 rounded text-[11px] ring-1 ring-inset {{ tc.status|status_badge_class }}">{{ tc.get_status_display }}</span></td>
+                        <td class="px-3 py-2.5">
+                            <div class="flex flex-wrap gap-1">
+                                {% for tag in tc.tags.all %}
+                                <span class="px-1.5 py-0.5 rounded text-[10px] font-medium text-white" style="background-color: {{ tag.color }};">{{ tag.name }}</span>
+                                {% endfor %}
+                            </div>
+                        </td>
+                        <td class="px-3 py-2.5 text-slate-500">{{ tc.assigned_to.username|default:"—" }}</td>
+                        <td class="px-3 py-2.5 text-right space-x-2 whitespace-nowrap">
+                            <a href="{% url 'testcases:detail' tc.pk %}" class="text-indigo-600 hover:underline">View</a>
+                            {% if perm_can_manage_testcases %}
+                            <a href="{% url 'testcases:edit' tc.pk %}" class="text-slate-600 dark:text-slate-400 hover:underline">Edit</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="9" class="px-4 py-8 text-center text-slate-500">No test cases match the current filters.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if page_obj.has_other_pages %}
+        <div class="px-4 py-2.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
+            <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }} ({{ page_obj.paginator.count }} total)</span>
+            <div class="space-x-2">
+                {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}" class="text-indigo-600 hover:underline">Previous</a>{% endif %}
+                {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}" class="text-indigo-600 hover:underline">Next</a>{% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

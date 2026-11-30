@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% load core_tags %}
+{% block title %}{{ tc.case_id }} — {{ tc.title }}{% endblock %}
+{% block subnav %}{% include "projects/_subnav.html" %}{% endblock %}
+{% block content %}
+<div class="max-w-4xl space-y-5">
+    <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+        <div>
+            <div class="flex items-center gap-2">
+                <span class="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">{{ tc.case_id }}</span>
+                <span class="px-2 py-0.5 rounded text-[11px] ring-1 ring-inset {{ tc.priority|status_badge_class }}">{{ tc.get_priority_display }}</span>
+                <span class="px-2 py-0.5 rounded text-[11px] ring-1 ring-inset {{ tc.status|status_badge_class }}">{{ tc.get_status_display }}</span>
+                <span class="text-xs text-slate-500">{{ tc.get_case_type_display }}</span>
+            </div>
+            <h1 class="text-lg font-semibold mt-2">{{ tc.title }}</h1>
+            <div class="flex flex-wrap gap-1.5 mt-2">
+                {% for tag in tc.tags.all %}
+                <span class="px-2 py-0.5 rounded text-[11px] font-medium text-white" style="background-color: {{ tag.color }};">{{ tag.name }}</span>
+                {% endfor %}
+            </div>
+        </div>
+        {% if perm_can_manage_testcases %}
+        <div class="flex items-center gap-2 shrink-0">
+            <a href="{% url 'testcases:edit' tc.pk %}" class="px-3 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-medium">Edit</a>
+            <form action="{% url 'testcases:duplicate' tc.pk %}" method="post" class="inline">
+                {% csrf_token %}
+                <button type="submit" class="px-3 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-medium">Duplicate</button>
+            </form>
+            <form action="{% url 'testcases:archive' tc.pk %}" method="post" class="inline">
+                {% csrf_token %}
+                <button type="submit" class="px-3 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-medium">
+                    {% if tc.is_archived %}Restore{% else %}Archive{% endif %}
+                </button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4 text-xs">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 pb-3 border-b border-slate-100 dark:border-slate-800">
+            <div><span class="text-slate-400 block">Component</span><span class="font-medium">{{ tc.component|default:"—" }}</span></div>
+            <div><span class="text-slate-400 block">Assigned To</span><span class="font-medium">{{ tc.assigned_to.username|default:"Unassigned" }}</span></div>
+            <div><span class="text-slate-400 block">Created By</span><span class="font-medium">{{ tc.created_by.username|default:"—" }}</span></div>
+            <div><span class="text-slate-400 block">Updated</span><span class="font-medium">{{ tc.updated_at|date:"M d, Y H:i" }}</span></div>
+        </div>
+        {% if tc.description %}
+        <div><h3 class="font-semibold text-slate-700 dark:text-slate-300 mb-1">Description</h3><p class="whitespace-pre-line text-slate-600 dark:text-slate-300">{{ tc.description }}</p></div>
+        {% endif %}
+        {% if tc.preconditions %}
+        <div><h3 class="font-semibold text-slate-700 dark:text-slate-300 mb-1">Preconditions</h3><p class="whitespace-pre-line text-slate-600 dark:text-slate-300">{{ tc.preconditions }}</p></div>
+        {% endif %}
+        {% if tc.expected_result %}
+        <div><h3 class="font-semibold text-slate-700 dark:text-slate-300 mb-1">Expected Result</h3><p class="whitespace-pre-line text-slate-600 dark:text-slate-300">{{ tc.expected_result }}</p></div>
+        {% endif %}
+    </div>
+
+    <!-- Steps -->
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800"><h2 class="text-sm font-semibold">Test Steps ({{ tc.steps.count }})</h2></div>
+        <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[11px]">
+                <tr>
+                    <th class="px-4 py-2 w-12">#</th>
+                    <th class="px-4 py-2">Action</th>
+                    <th class="px-4 py-2">Expected Result</th>
+                    <th class="px-4 py-2">Test Data</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                {% for s in tc.steps.all %}
+                <tr>
+                    <td class="px-4 py-2.5 font-mono text-slate-500">{{ s.step_number }}</td>
+                    <td class="px-4 py-2.5 whitespace-pre-line">{{ s.action }}</td>
+                    <td class="px-4 py-2.5 whitespace-pre-line text-slate-600 dark:text-slate-300">{{ s.expected_result|default:"—" }}</td>
+                    <td class="px-4 py-2.5 font-mono text-[11px] text-slate-500">{{ s.test_data|default:"—" }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" class="px-4 py-6 text-center text-slate-500">No steps defined.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

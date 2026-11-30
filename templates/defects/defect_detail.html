@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% load core_tags %}
+{% block title %}{{ defect.defect_id }} — {{ defect.title }}{% endblock %}
+{% block subnav %}{% include "projects/_subnav.html" %}{% endblock %}
+{% block content %}
+<div class="max-w-4xl space-y-5">
+    <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+        <div>
+            <div class="flex items-center gap-2">
+                <span class="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300">{{ defect.defect_id }}</span>
+                <span class="px-2 py-0.5 rounded text-[11px] ring-1 ring-inset {{ defect.severity|status_badge_class }}">{{ defect.get_severity_display }}</span>
+                <span class="px-2 py-0.5 rounded text-[11px] ring-1 ring-inset {{ defect.status|status_badge_class }}">{{ defect.get_status_display }}</span>
+            </div>
+            <h1 class="text-lg font-semibold mt-1.5">{{ defect.title }}</h1>
+        </div>
+        {% if perm_can_report_defects %}
+        <div class="flex items-center gap-2">
+            <form action="{% url 'defects:status_update' defect.pk %}" method="post" class="flex items-center gap-1.5">
+                {% csrf_token %}
+                <select name="status" onchange="this.form.submit()" class="!w-32 !py-1 text-xs">
+                    {% for val, label in status_choices %}<option value="{{ val }}" {% if defect.status == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                </select>
+            </form>
+            <a href="{% url 'defects:edit' defect.pk %}" class="px-3 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-medium">Edit</a>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4 text-xs">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 pb-3 border-b border-slate-100 dark:border-slate-800">
+            <div><span class="text-slate-400 block">Reported By</span><span class="font-medium">{{ defect.reported_by.username|default:"—" }}</span></div>
+            <div><span class="text-slate-400 block">Assigned To</span><span class="font-medium">{{ defect.assigned_to.username|default:"Unassigned" }}</span></div>
+            <div><span class="text-slate-400 block">Test Case</span>{% if defect.test_case %}<a href="{% url 'testcases:detail' defect.test_case.pk %}" class="font-mono text-indigo-600 hover:underline">{{ defect.test_case.case_id }}</a>{% else %}—{% endif %}</div>
+            <div><span class="text-slate-400 block">Execution</span>{% if defect.execution %}<a href="{% url 'executions:runner' defect.execution.pk %}" class="font-mono text-indigo-600 hover:underline">{{ defect.execution.execution_id }}</a>{% else %}—{% endif %}</div>
+        </div>
+        <div>
+            <h3 class="font-semibold text-slate-700 dark:text-slate-300 mb-1">Description</h3>
+            <p class="whitespace-pre-line text-slate-600 dark:text-slate-300">{{ defect.description|default:"No description provided." }}</p>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+            <h3 class="font-semibold text-slate-700 dark:text-slate-300">Attachments ({{ defect.attachments.count }})</h3>
+            {% if defect.attachments.all %}
+            <ul class="flex flex-wrap gap-2">
+                {% for att in defect.attachments.all %}
+                <li><a href="{{ att.file.url }}" target="_blank" class="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-800 hover:underline">📎 {{ att.original_filename }}</a></li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+            {% if perm_can_report_defects %}
+            <form action="{% url 'defects:upload_attachment' defect.pk %}" method="post" enctype="multipart/form-data" class="flex items-center gap-2">
+                {% csrf_token %}
+                <input type="file" name="file" required class="text-xs !w-auto">
+                <button type="submit" class="px-3 py-1 rounded border border-slate-300 text-xs font-medium">Upload</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

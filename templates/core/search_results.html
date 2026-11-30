@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Search — {{ query }}{% endblock %}
+{% block content %}
+<div class="max-w-4xl space-y-6">
+    <div>
+        <h1 class="text-lg font-semibold">Global Search</h1>
+        <p class="text-xs text-slate-500">Results for "<span class="font-medium text-slate-800 dark:text-slate-200">{{ query }}</span>"</p>
+    </div>
+
+    {% if not query %}
+    <p class="text-xs text-slate-500">Enter a keyword in the top search bar to search across projects, test cases, suites, executions, defects, tags, and users.</p>
+    {% else %}
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+            <h2 class="font-semibold mb-2">Projects ({{ results.projects|length }})</h2>
+            {% for p in results.projects %}
+            <a href="/projects/{{ p.key }}/" class="block py-1 text-indigo-600 hover:underline">{{ p.key }} — {{ p.name }}</a>
+            {% empty %}<p class="text-slate-400">No matches</p>{% endfor %}
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+            <h2 class="font-semibold mb-2">Test Cases ({{ results.testcases|length }})</h2>
+            {% for tc in results.testcases %}
+            <a href="/testcases/{{ tc.pk }}/" class="block py-1 text-indigo-600 hover:underline">{{ tc.case_id }} — {{ tc.title }}</a>
+            {% empty %}<p class="text-slate-400">No matches</p>{% endfor %}
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+            <h2 class="font-semibold mb-2">Test Suites ({{ results.testsuites|length }})</h2>
+            {% for s in results.testsuites %}
+            <a href="/testsuites/{{ s.pk }}/" class="block py-1 text-indigo-600 hover:underline">{{ s.suite_id }} — {{ s.name }}</a>
+            {% empty %}<p class="text-slate-400">No matches</p>{% endfor %}
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+            <h2 class="font-semibold mb-2">Executions ({{ results.executions|length }})</h2>
+            {% for ex in results.executions %}
+            <a href="/executions/{{ ex.pk }}/run/" class="block py-1 text-indigo-600 hover:underline">{{ ex.execution_id }} — {{ ex.name }}</a>
+            {% empty %}<p class="text-slate-400">No matches</p>{% endfor %}
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+            <h2 class="font-semibold mb-2">Defects ({{ results.defects|length }})</h2>
+            {% for d in results.defects %}
+            <a href="/defects/{{ d.pk }}/" class="block py-1 text-indigo-600 hover:underline">{{ d.defect_id }} — {{ d.title }}</a>
+            {% empty %}<p class="text-slate-400">No matches</p>{% endfor %}
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+            <h2 class="font-semibold mb-2">Users ({{ results.users|length }}) &amp; Tags ({{ results.tags|length }})</h2>
+            {% for u in results.users %}<div class="py-1">@{{ u.username }} ({{ u.email }})</div>{% endfor %}
+            {% for t in results.tags %}<span class="inline-block mr-1 mt-1 px-2 py-0.5 rounded text-white" style="background-color:{{ t.color }}">{{ t.name }}</span>{% endfor %}
+            {% if not results.users and not results.tags %}<p class="text-slate-400">No matches</p>{% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
