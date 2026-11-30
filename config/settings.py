@@ -5,7 +5,7 @@ Single-organization, self-hosted monolithic application.
 
 import os
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -18,19 +18,26 @@ SECRET_KEY = os.environ.get(
     "django-insecure-dev-only-key-change-before-production-deploy",
 )
 
-DEBUG = os.environ.get("DJANGO_DEBUG", "True").lower() in ("1", "true", "yes")
+_is_vercel = bool(os.environ.get("VERCEL"))
+DEBUG = os.environ.get("DJANGO_DEBUG", "False" if _is_vercel else "True").lower() in ("1", "true", "yes")
 
 ALLOWED_HOSTS = [
     h.strip()
-    for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+    for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,.vercel.app").split(",")
     if h.strip()
 ]
+if _is_vercel:
+    for _host in (".vercel.app", os.environ.get("VERCEL_URL", "").strip()):
+        if _host and _host not in ALLOWED_HOSTS:
+            ALLOWED_HOSTS.append(_host)
 
 CSRF_TRUSTED_ORIGINS = [
     o.strip()
-    for o in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
+    for o in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "https://*.vercel.app").split(",")
     if o.strip()
 ]
+if _is_vercel and "https://*.vercel.app" not in CSRF_TRUSTED_ORIGINS:
+    CSRF_TRUSTED_ORIGINS.append("https://*.vercel.app")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -88,6 +95,7 @@ DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 if DATABASE_URL:
     _parsed = urlparse(DATABASE_URL)
     if _parsed.scheme in ("postgres", "postgresql"):
+        _db_options = {k: v[0] for k, v in parse_qs(_parsed.query).items() if v}
         DATABASES = {
             "default": {
                 "ENGINE": "django.db.backends.postgresql",
@@ -97,6 +105,7 @@ if DATABASE_URL:
                 "HOST": _parsed.hostname or "localhost",
                 "PORT": str(_parsed.port or 5432),
                 "CONN_MAX_AGE": 60,
+                **({"OPTIONS": _db_options} if _db_options else {}),
             }
         }
     elif _parsed.scheme == "sqlite":
@@ -130,7 +139,8 @@ USE_TZ = True
 
 # Static & Media files
 STATIC_URL = "/static/"
-STATICFILES_DIRS = [BASE_DIR / "static"]
+_static_dir = BASE_DIR / "static"
+STATICFILES_DIRS = [_static_dir] if _static_dir.is_dir() else []
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # Media & Blob Storage: use Vercel Blob when BLOB_READ_WRITE_TOKEN is set (unless USE_LOCAL_MEDIA=True)
