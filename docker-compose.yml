@@ -3,13 +3,13 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-testmgmt}
-      POSTGRES_USER: ${POSTGRES_USER:-testmgmt}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-testmgmt_pass}
+      POSTGRES_DB: testmgmt
+      POSTGRES_USER: testmgmt
+      POSTGRES_PASSWORD: testmgmt_pass
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-testmgmt} -d ${POSTGRES_DB:-testmgmt}"]
+      test: ["CMD-SHELL", "pg_isready -U testmgmt -d testmgmt"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -20,7 +20,7 @@ services:
     env_file:
       - .env
     environment:
-      POSTGRES_HOST: db
+      DATABASE_URL: ${DATABASE_URL:-postgresql://testmgmt:testmgmt_pass@db:5432/testmgmt}
     ports:
       - "8000:8000"
     volumes:

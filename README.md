@@ -51,7 +51,7 @@ python manage.py bootstrap_admin --username admin --email admin@example.com --pa
 python manage.py runserver
 ```
 
-By default, when `POSTGRES_DB` is not set (or `USE_SQLITE=True`), Django uses SQLite (`db.sqlite3`) for fast local development and testing.
+By default, when `DATABASE_URL` is not set, Django uses SQLite (`db.sqlite3`) for fast local development and testing.
 
 ### Running Automated Tests
 
@@ -63,7 +63,7 @@ python manage.py test
 
 ## Production Deployment (Docker Compose + PostgreSQL)
 
-1. Copy `.env.example` to `.env` and update secrets (`DJANGO_SECRET_KEY`, `POSTGRES_PASSWORD`, `ADMIN_PASSWORD`, `DJANGO_ALLOWED_HOSTS`):
+1. Copy `.env.example` to `.env` and update secrets (`DJANGO_SECRET_KEY`, `DATABASE_URL`, `ADMIN_PASSWORD`, `DJANGO_ALLOWED_HOSTS`):
 
    ```bash
    cp .env.example .env

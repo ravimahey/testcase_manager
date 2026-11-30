@@ -5,6 +5,7 @@ Single-organization, self-hosted monolithic application.
 
 import os
 from pathlib import Path
+from urllib.parse import unquote, urlparse
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -82,20 +83,31 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-# Database: PostgreSQL when POSTGRES_DB is configured, SQLite fallback for local dev/tests
-USE_SQLITE = os.environ.get("USE_SQLITE", "False").lower() in ("1", "true", "yes")
-if os.environ.get("POSTGRES_DB") and not USE_SQLITE:
-    DATABASES = {
-        "default": {
-            "ENGINE": "django.db.backends.postgresql",
-            "NAME": os.environ.get("POSTGRES_DB", "testmgmt"),
-            "USER": os.environ.get("POSTGRES_USER", "testmgmt"),
-            "PASSWORD": os.environ.get("POSTGRES_PASSWORD", ""),
-            "HOST": os.environ.get("POSTGRES_HOST", "db"),
-            "PORT": os.environ.get("POSTGRES_PORT", "5432"),
-            "CONN_MAX_AGE": 60,
+# Database: configured via single DATABASE_URL env var (PostgreSQL or SQLite fallback)
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+if DATABASE_URL:
+    _parsed = urlparse(DATABASE_URL)
+    if _parsed.scheme in ("postgres", "postgresql"):
+        DATABASES = {
+            "default": {
+                "ENGINE": "django.db.backends.postgresql",
+                "NAME": _parsed.path.lstrip("/"),
+                "USER": unquote(_parsed.username or ""),
+                "PASSWORD": unquote(_parsed.password or ""),
+                "HOST": _parsed.hostname or "localhost",
+                "PORT": str(_parsed.port or 5432),
+                "CONN_MAX_AGE": 60,
+            }
         }
-    }
+    elif _parsed.scheme == "sqlite":
+        DATABASES = {
+            "default": {
+                "ENGINE": "django.db.backends.sqlite3",
+                "NAME": _parsed.path or (BASE_DIR / "db.sqlite3"),
+            }
+        }
+    else:
+        raise ValueError(f"Unsupported DATABASE_URL scheme: {_parsed.scheme}")
 else:
     DATABASES = {
         "default": {
