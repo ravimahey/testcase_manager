@@ -23,6 +23,12 @@ if [ "${VERCEL_ENV:-}" = "production" ]; then
     echo "==> Running Django database migrations (production)..."
     .build_venv/bin/python manage.py migrate --noinput
     .build_venv/bin/python manage.py migrate --check
+    if [ -n "${ADMIN_PASSWORD:-}" ]; then
+        echo "==> Bootstrapping initial admin if not present..."
+        .build_venv/bin/python manage.py bootstrap_admin
+    else
+        echo "==> ADMIN_PASSWORD not set: skipping bootstrap_admin."
+    fi
 elif [ "${VERCEL_ENV:-}" = "preview" ]; then
     if [ -n "${PREVIEW_DATABASE_URL:-}" ]; then
         echo "==> Running Django database migrations (preview database)..."
