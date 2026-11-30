@@ -6,6 +6,7 @@ Single-organization, self-hosted monolithic application.
 import os
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -90,8 +91,19 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-# Database: configured via single DATABASE_URL env var (PostgreSQL or SQLite fallback)
-DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+# Database: configured via DATABASE_URL (or PREVIEW_DATABASE_URL on Vercel preview), SQLite fallback locally only
+_vercel_env = os.environ.get("VERCEL_ENV", "").strip()
+if _vercel_env == "preview" and os.environ.get("PREVIEW_DATABASE_URL", "").strip():
+    DATABASE_URL = os.environ.get("PREVIEW_DATABASE_URL", "").strip()
+else:
+    DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+
+if _is_vercel and not DATABASE_URL:
+    raise ImproperlyConfigured(
+        "DATABASE_URL environment variable is required on Vercel deployments. "
+        "Refusing to fall back to SQLite."
+    )
+
 if DATABASE_URL:
     _parsed = urlparse(DATABASE_URL)
     if _parsed.scheme in ("postgres", "postgresql"):
@@ -109,6 +121,10 @@ if DATABASE_URL:
             }
         }
     elif _parsed.scheme == "sqlite":
+        if _is_vercel:
+            raise ImproperlyConfigured(
+                "SQLite is not supported for Vercel deployments. Configure a PostgreSQL DATABASE_URL."
+            )
         DATABASES = {
             "default": {
                 "ENGINE": "django.db.backends.sqlite3",
